@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite the associated paper."
+title: "SynapShard: DRL-based Dynamic Shard Optimization for Blockchain Systems"
+type: software
+license: MIT
+repository-code: "https://github.com/<OWNER>/SynapShard"
+authors:
+  - family-names: "Tran"
+    given-names: "Hoang Hai"
+keywords:
+  - blockchain
+  - sharding
+  - deep reinforcement learning
+  - cross-shard transactions
+  - PPO
+  - Leiden community detection

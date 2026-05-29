@@ -1,0 +1,69 @@
+# SynapShard .gitignore
+
+# python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+dist/
+build/
+*.egg
+.eggs/
+*.so
+
+# venv
+.venv/
+venv/
+env/
+
+# ide
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# os
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# large data files
+*.csv
+*.parquet
+*.pkl
+*.pickle
+data/raw_data/
+data/cleaned/
+data/grouped/
+data/epochs/
+data/splits/
+
+# experiment outputs
+checkpoints/
+drl_agent/checkpoints/
+benchmark_results/figures/
+benchmark_results/ablation_data/
+benchmark_results/baseline_data/
+
+# binaries
+*.exe
+*.dll
+*.dylib
+
+# go build
+simulation/block-emulator/build/
+simulation/block-emulator/blockEmulator.exe
+simulation/block-emulator/*.csv
+
+# personal / metadata
+metadata/
+*.docx
+*.drawio
+
+# rust build artifacts
+simulation/proof_simulation/target/
+simulation/proof_simulation/cargo/
+
+# logs
+*.log

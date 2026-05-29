@@ -1,0 +1,53 @@
+[package]
+name = "migration_v3"
+version = "0.1.0"
+edition = "2021"
+
+# ============================================================================
+# S-SHARD Migration Phase 3 — GPU-Accelerated ZKP Benchmark (v3)
+#
+# Architecture:
+#   Level 0: Leaf proofs (per-group, 50k accounts each)
+#   Level 1: Aggregate proofs (per-destination shard)
+#   Level 2: Master proof (single π_master)
+#
+# GPU Acceleration via Custom CUDA Kernels:
+#   - NTT over Goldilocks field → GPU (CUDA)
+#   - Poseidon hash (batch) → GPU (CUDA)
+#   - Merkle tree building → GPU (CUDA)
+#
+# Hardware:
+#   - CPU: 20 threads
+#   - GPU: NVIDIA RTX 4060 Laptop (8GB VRAM, CC 8.9)
+# ============================================================================
+
+[dependencies]
+# ZKP Proof System
+plonky2        = "1.1.0"
+plonky2_field  = "0.2"
+
+# Utilities
+anyhow         = "1.0"
+rayon          = "1.10"
+serde          = { version = "1", features = ["derive"] }
+serde_json     = "1"
+log            = "0.4"
+env_logger     = "0.11"
+num_cpus       = "1.16"
+
+# SNARK Wrapper (Groth16 on BN254 — Ethereum-compatible)
+ark-groth16    = "0.4"
+ark-bn254      = "0.4"
+ark-relations  = "0.4"
+ark-snark      = "0.4"
+ark-std        = "0.4"
+ark-ff         = "0.4"
+ark-serialize  = "0.4"
+
+[build-dependencies]
+cc = { version = "1", features = ["parallel"] }
+
+[profile.release]
+opt-level   = 3
+lto         = "thin"
+codegen-units = 1
