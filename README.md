@@ -9,70 +9,6 @@
 > to dynamically optimize shard assignments in blockchain sharding systems, minimizing
 > cross-shard transaction ratio (CSR) while maintaining load balance.
 
----
-
-## Architecture
-
-```
-                     ┌─────────────────────────────┐
-                     │   Ethereum Transaction Data  │
-                     │   (XBlockETH dataset)        │
-                     └──────────────┬──────────────┘
-                                    │
-                     ┌──────────────▼──────────────┐
-                     │   Leiden Community Detection  │
-                     │   (256 groups from tx graph)  │
-                     └──────────────┬──────────────┘
-                                    │
-              ┌─────────────────────┼─────────────────────┐
-              │                     │                     │
-   ┌──────────▼──────────┐  ┌──────▼───────┐  ┌─────────▼─────────┐
-   │  State Extraction   │  │  PPO Agent   │  │  BlockEmulator    │
-   │  s_t ∈ R^{4659}     │──│  (Python)    │──│  (Go, gRPC)       │
-   │  [M|L|C|H_loc|H_gl] │  │  Actor-Critic│  │  Shard Simulation │
-   └─────────────────────┘  └──────────────┘  └───────────────────┘
-                                    │
-                     ┌──────────────▼──────────────┐
-                     │   Migration Plan (gRPC)      │
-                     │   group_id → target_shard    │
-                     └─────────────────────────────┘
-```
-
-## Repository Structure
-
-```
-SynapShard/
-├── drl_agent/                  # PPO-based shard optimizer (Python)
-│   ├── config.py               # Hyperparameters and dimensions
-│   ├── networks.py             # Actor-Critic neural networks
-│   ├── ppo_agent.py            # PPO algorithm (GAE, clipped surrogate)
-│   ├── state_extraction.py     # Observation vector construction
-│   ├── shard_state.py          # Group-to-shard mapping manager
-│   ├── train.py                # Training loop with validation
-│   ├── grpc_agent_server.py    # gRPC inference server
-│   └── README_METHOD.md        # Detailed methodology notes
-├── data/
-│   └── preprocessing/          # Leiden community detection pipeline
-│       ├── config.py           # Paths and hyperparameters
-│       └── leiden_grouping.py  # Transaction graph → 256 communities
-├── simulation/
-│   ├── block-emulator/         # Modified BlockEmulator (Go)
-│   │   ├── synapshard/         # Custom SynapShard consensus module
-│   │   ├── partition/          # Shard partitioning strategies
-│   │   └── run_benchmark.bat   # Benchmark orchestration
-│   └── proof_simulation/       # ZKP state migration verification
-├── benchmark_results/          # Analysis & plotting scripts
-│   ├── plot_results.py         # Publication-quality figures
-│   ├── plot_ablation.py        # Ablation study plots
-│   └── leiden_benchmark.py     # Leiden parameter sensitivity
-├── tests/                      # Unit tests
-├── scripts/                    # Reproduction scripts
-├── requirements.txt            # Python dependencies
-├── DATA.md                     # Dataset information
-├── CITATION.cff                # Citation metadata
-└── LICENSE                     # MIT License
-```
-
 ## Prerequisites
 
 - **Python** ≥ 3.10
@@ -82,17 +18,16 @@ SynapShard/
 ## Installation
 
 ```bash
-git clone https://github.com/<OWNER>/SynapShard.git
-cd SynapShard
-
 pip install -r requirements.txt
 ```
 
-## Quick Start
+## Reproducing the Experiments
 
-### 1. Data Preprocessing
+Follow these steps to reproduce the results presented in the paper.
 
-See [DATA.md](DATA.md) for dataset information. The raw Ethereum transaction data comes from [XBlockETH](https://github.com/xblock-eth/XBlockETH).
+### 1. Data Preparation
+
+First, generate the initial transaction graph and partition the accounts using the Leiden community detection algorithm:
 
 ```bash
 cd data/preprocessing
@@ -100,6 +35,8 @@ python leiden_grouping.py
 ```
 
 ### 2. Train the DRL Agent
+
+Train the PPO agent to optimize cross-shard ratios. This will output a trained model checkpoint in the `checkpoints/` directory.
 
 ```bash
 python -m drl_agent.train \
@@ -110,7 +47,11 @@ python -m drl_agent.train \
     --seed 42
 ```
 
-### 3. Run Inference Server
+### 3. Run the Evaluation
+
+To evaluate the system, you must run the DRL inference server and the blockchain emulator simultaneously.
+
+**Terminal 1: Start the Inference Server**
 
 ```bash
 python -m drl_agent.grpc_agent_server \
@@ -118,16 +59,12 @@ python -m drl_agent.grpc_agent_server \
     --port 50051
 ```
 
-### 4. Run Benchmarks
+**Terminal 2: Start the Blockchain Emulator**
 
 ```bash
 cd simulation/block-emulator
 go build -o blockEmulator .
 ./blockEmulator
-
-cd benchmark_results
-python plot_results.py
-python plot_ablation.py
 ```
 
 ## Method Overview
@@ -140,21 +77,15 @@ SynapShard addresses the dynamic shard assignment problem through three componen
 
 3. **gRPC Integration**: The trained policy is deployed as a gRPC server (Python) that communicates with the BlockEmulator (Go) for real-time shard reassignment.
 
-| Feature | Design Choice | Rationale |
-|---------|--------------|-----------|
-| Action masking | Binary mask before softmax | Prevents invalid migrations |
-| Multi-action | K=5 sequential migrations per step | Amortizes observation cost |
-| Reward shaping | Potential-based (Ng 1999) | Level bonus accelerates convergence |
-| Temporal context | k=3 history window | Captures traffic trends |
-| Architecture | LayerNorm, separate Actor-Critic | Stable small-batch RL training |
+| Feature          | Design Choice                      | Rationale                           |
+| ---------------- | ---------------------------------- | ----------------------------------- |
+| Action masking   | Binary mask before softmax         | Prevents invalid migrations         |
+| Multi-action     | K=5 sequential migrations per step | Amortizes observation cost          |
+| Reward shaping   | Potential-based (Ng 1999)          | Level bonus accelerates convergence |
+| Temporal context | k=3 history window                 | Captures traffic trends             |
+| Architecture     | LayerNorm, separate Actor-Critic   | Stable small-batch RL training      |
 
 For detailed methodology, see [`drl_agent/README_METHOD.md`](drl_agent/README_METHOD.md).
-
-## Reproducibility
-
-- All random seeds are set explicitly (`--seed` flag controls `torch`, `numpy`, and Python `random`)
-- Model checkpoints include optimizer state for resumable training
-- See [`scripts/reproduce.sh`](scripts/reproduce.sh) for end-to-end reproduction
 
 ## Testing
 
@@ -162,25 +93,10 @@ For detailed methodology, see [`drl_agent/README_METHOD.md`](drl_agent/README_ME
 python -m pytest tests/ -v
 ```
 
-## Citation
-
-If you use this code in your research, please cite:
-
-```bibtex
-@article{tran2026synapshard,
-  title   = {SynapShard: DRL-Based Dynamic Shard Optimization for Blockchain Systems},
-  author  = {Tran, Hoang Hai},
-  year    = {2026},
-  note    = {Source code available at \url{https://github.com/<OWNER>/SynapShard}}
-}
-```
-
 ## Acknowledgments
 
 - [BlockEmulator](https://github.com/HuangLab-SYSU/block-emulator) — base blockchain emulator
-- [Leiden Algorithm](https://github.com/vtraag/leidenalg) — community detection
-- [gnark](https://github.com/ConsenSys/gnark) — ZKP framework for state migration proofs
-- [XBlockETH](https://github.com/xblock-eth/XBlockETH) — Ethereum transaction dataset
+- [XBlockETH](https://github.com/tczpl/XBlock-ETH) — Ethereum transaction dataset
 
 ## License
 
